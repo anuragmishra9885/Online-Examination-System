@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Examination System</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <!-- FontAwesome Icons for crisp UI icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app-container">
+
+    <!-- TOP DEMO BAR & NAVIGATION -->
+    <header class="top-navbar" id="topNavbar">
+      <div class="nav-left">
+        <button id="sidebarToggleBtn" class="icon-btn" title="Toggle Sidebar">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="brand-logo" onclick="window.app.navigate('overview')">
+          <div class="logo-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+          <div class="logo-text">
+            <span class="logo-title">Online <span class="accent-text">Exam</span></span>
+            <span class="logo-sub">Online Examination System</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Role Switcher Toolbar (Crucial for convenient review & testing) -->
+      <div class="demo-role-switcher" id="demoRoleSwitcher">
+        <span class="demo-label"><i class="fa-solid fa-bolt"></i> Quick Switch:</span>
+        <div class="role-btn-group">
+          <button class="role-pill-btn" onclick="window.auth.quickLogin('admin@examguru.com')">
+            <i class="fa-solid fa-shield-halved"></i> Admin
+          </button>
+          <button class="role-pill-btn" onclick="window.auth.quickLogin('teacher@examguru.com')">
+            <i class="fa-solid fa-chalkboard-user"></i> Teacher
+          </button>
+          <button class="role-pill-btn" onclick="window.auth.quickLogin('student@examguru.com')">
+            <i class="fa-solid fa-user-graduate"></i> Student
+          </button>
+        </div>
+      </div>
+
+      <div class="nav-right" id="navUserSection">
+        <!-- Will be populated dynamically by auth.js -->
+      </div>
+    </header>
+
+    <!-- WRAPPER: SIDEBAR + MAIN CONTENT -->
+    <div class="main-wrapper" id="mainWrapper">
+      
+      <!-- SIDEBAR -->
+      <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-user-card" id="sidebarUserCard">
+          <!-- Populated dynamically -->
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section-title" id="navSectionTitle">DASHBOARD NAVIGATION</div>
+          <ul class="nav-list" id="sidebarNavList">
+            <!-- Populated dynamically based on user role -->
+          </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button class="btn btn-outline-danger btn-sm w-100" onclick="window.app.confirmSystemReset()">
+            <i class="fa-solid fa-rotate-left"></i> Reset Demo Data
+          </button>
+          <div class="system-version">v1.2.0 • LocalStorage Persistent</div>
+        </div>
+      </aside>
+
+      <!-- CONTENT AREA -->
+      <main class="main-content" id="mainContent">
+        <!-- Views rendered here dynamically based on role and tab -->
+      </main>
+
+    </div> <!-- /.main-wrapper -->
+
+  </div> <!-- /#app-container -->
+
+  <!-- ================================================================= -->
+  <!-- DISTRACTION-FREE EXAM TAKING ENGINE CONTAINER (FULLSCREEN MODAL) -->
+  <!-- ================================================================= -->
+  <div id="examEngineModal" class="exam-engine-container hidden">
+    <!-- Header: Exam Title, Live Timer, Status Pills, Submit Button -->
+    <header class="exam-engine-header">
+      <div class="engine-left">
+        <div class="engine-badge"><i class="fa-solid fa-file-pen"></i> ONGOING EXAM</div>
+        <h2 id="engineExamTitle" class="engine-title">Exam Title</h2>
+        <span id="engineSubjectBadge" class="badge badge-primary">Subject</span>
+      </div>
+
+      <div class="engine-center">
+        <div class="timer-box" id="engineTimerBox">
+          <i class="fa-regular fa-clock"></i>
+          <span class="timer-label">Time Remaining:</span>
+          <span id="engineTimerDisplay" class="timer-digits">00:00</span>
+        </div>
+      </div>
+
+      <div class="engine-right" style="display:flex; align-items:center; gap:0.75rem;">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="if(confirm('Are you sure you want to exit the exam without submitting? Unsaved responses will be discarded.')){document.getElementById('examEngineModal').classList.add('hidden');document.getElementById('examEngineModal').style.display='none';document.body.style.overflow='auto';clearInterval(window.student.timerInterval);window.student.activeExam=null;}">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> Exit
+        </button>
+        <button id="engineSubmitBtn" class="btn btn-success btn-lg" onclick="window.student.confirmFinishExam()">
+          <i class="fa-solid fa-circle-check"></i> Submit Exam
+        </button>
+      </div>
+    </header>
+
+    <!-- Anti-Cheat Banner -->
+    <div id="engineAntiCheatBanner" class="anti-cheat-alert hidden">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span><strong>Security Notice:</strong> Tab switching or leaving the exam window is strictly monitored. Warnings: <span id="engineWarningCount" class="badge badge-danger">0</span></span>
+    </div>
+
+    <!-- Main Exam Body: Split into Question Board and Question Palette -->
+    <div class="exam-engine-body">
+      <!-- Left: Active Question -->
+      <section class="exam-question-viewport">
+        <div class="question-meta-bar">
+          <div class="q-number-pill">
+            Question <span id="currentQNum">1</span> of <span id="totalQNum">10</span>
+          </div>
+          <div class="q-type-pills">
+            <span id="currentQTypeBadge" class="badge badge-info">Single Choice MCQ</span>
+            <span id="currentQMarksBadge" class="badge badge-neutral">+2.0 Marks</span>
+          </div>
+        </div>
+
+        <div class="question-content-box">
+          <h3 id="currentQTitle" class="question-text">Loading question prompt...</h3>
+          <div id="currentQOptionsContainer" class="question-options-list">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <div class="question-actions-bar">
+          <div class="action-left">
+            <button class="btn btn-outline-warning" id="btnMarkReview" onclick="window.student.toggleMarkReview()">
+              <i class="fa-regular fa-flag"></i> <span id="btnMarkReviewText">Mark for Review</span>
+            </button>
+            <button class="btn btn-outline-secondary" onclick="window.student.clearCurrentAnswer()">
+              <i class="fa-solid fa-eraser"></i> Clear Answer
+            </button>
+          </div>
+          <div class="action-right">
+            <button class="btn btn-secondary" id="btnPrevQ" onclick="window.student.navigateQuestion(-1)">
+              <i class="fa-solid fa-arrow-left"></i> Previous
+            </button>
+            <button class="btn btn-primary" id="btnNextQ" onclick="window.student.navigateQuestion(1)">
+              Next <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Question Palette & Legend -->
+      <aside class="exam-palette-sidebar">
+        <h4 class="palette-title"><i class="fa-solid fa-grip"></i> Question Palette</h4>
+        
+        <div class="palette-legend">
+          <div class="legend-item"><span class="palette-dot dot-answered"></span> Answered</div>
+          <div class="legend-item"><span class="palette-dot dot-review"></span> Marked for Review</div>
+          <div class="legend-item"><span class="palette-dot dot-not-answered"></span> Not Answered</div>
+          <div class="legend-item"><span class="palette-dot dot-not-visited"></span> Not Visited</div>
+        </div>
+
+        <div class="palette-grid" id="enginePaletteGrid">
+          <!-- Populated dynamically with question buttons -->
+        </div>
+
+        <div class="palette-summary" id="paletteSummaryBox">
+          <!-- Summary count -->
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: AUTHENTICATION (SIGN IN & SIGN UP) -->
+  <!-- ================================================================= -->
+  <div id="authModal" class="modal-overlay hidden">
+    <div class="modal-card modal-auth">
+      <div class="modal-header" style="position:relative;">
+        <div class="auth-modal-header">
+          <div class="auth-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+          <h2>Online Examination System Portal</h2>
+          <p class="text-muted">Sign in with existing credentials or register a new account</p>
+        </div>
+        <button class="modal-close-btn" style="position:absolute; right:1.25rem; top:1.25rem;" onclick="window.app.closeModal('authModal')">&times;</button>
+      </div>
+
+      <!-- Modal Tabs: Sign In / Sign Up -->
+      <div class="auth-nav-tabs">
+        <button type="button" class="auth-tab-btn active" id="modalTabBtnSignIn" onclick="window.auth.syncModalAuthTab('signin')">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <button type="button" class="auth-tab-btn" id="modalTabBtnSignUp" onclick="window.auth.syncModalAuthTab('signup')">
+          <i class="fa-solid fa-user-plus"></i> Sign Up
+        </button>
+      </div>
+
+      <div class="modal-body">
+        
+        <!-- SECTION 1: MODAL SIGN IN -->
+        <div id="modalSignInSection">
+          <!-- One-Click Quick Login Preset Roles -->
+          <div class="quick-preset-container">
+            <span class="preset-title"><i class="fa-solid fa-bolt"></i> DEMO 1-CLICK INSTANT ACCESS</span>
+            <div class="preset-buttons">
+              <button type="button" class="preset-chip chip-admin" onclick="window.auth.quickLogin('admin@examguru.com')">
+                <i class="fa-solid fa-shield-halved"></i>
+                <div>
+                  <strong>Admin Demo</strong>
+                  <small>Dr. Sarah Jenkins</small>
+                </div>
+              </button>
+              <button type="button" class="preset-chip chip-teacher" onclick="window.auth.quickLogin('teacher@examguru.com')">
+                <i class="fa-solid fa-chalkboard-user"></i>
+                <div>
+                  <strong>Teacher Demo</strong>
+                  <small>Prof. Alan Turing</small>
+                </div>
+              </button>
+              <button type="button" class="preset-chip chip-student" onclick="window.auth.quickLogin('student@examguru.com')">
+                <i class="fa-solid fa-user-graduate"></i>
+                <div>
+                  <strong>Student Demo</strong>
+                  <small>Alex Rivera</small>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="divider-text"><span>OR SIGN IN WITH EMAIL</span></div>
+
+          <form id="modalLoginForm" onsubmit="window.auth.handleLogin(event, 'modalLogin')">
+            <div class="form-group">
+              <label for="modalLoginEmail"><i class="fa-regular fa-envelope"></i> Email Address *</label>
+              <input type="email" id="modalLoginEmail" class="form-control" placeholder="name@examguru.com" required />
+            </div>
+
+            <div class="form-group">
+              <label for="modalLoginPassword"><i class="fa-solid fa-lock"></i> Password *</label>
+              <div class="password-input-wrapper">
+                <input type="password" id="modalLoginPassword" class="form-control" placeholder="••••••••" required />
+                <button type="button" class="password-toggle-btn" onclick="window.auth.togglePasswordVisibility('modalLoginPassword', this)">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <div id="modalLoginErrorMessage" class="auth-error-alert hidden"></div>
+
+            <button type="submit" class="btn btn-primary btn-block w-100 btn-lg mt-3">
+              <i class="fa-solid fa-right-to-bracket"></i> Sign In
+            </button>
+          </form>
+
+          <div class="auth-switch-link">
+            Need an account? <a onclick="window.auth.syncModalAuthTab('signup')">Sign Up now</a>
+          </div>
+        </div>
+
+        <!-- SECTION 2: MODAL SIGN UP -->
+        <div id="modalSignUpSection" class="hidden">
+          <form id="modalSignUpForm" onsubmit="window.auth.handleSignUp(event, 'modalSignUp')">
+            <div class="form-group">
+              <label for="modalSignUpName"><i class="fa-solid fa-user"></i> Full Name *</label>
+              <input type="text" id="modalSignUpName" class="form-control" placeholder="e.g. John Doe" required />
+            </div>
+
+            <div class="form-group">
+              <label for="modalSignUpEmail"><i class="fa-regular fa-envelope"></i> Email Address *</label>
+              <input type="email" id="modalSignUpEmail" class="form-control" placeholder="john@example.com" required />
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-6">
+                <label for="modalSignUpRole">Account Role *</label>
+                <select id="modalSignUpRole" class="form-control" onchange="window.auth.onSignUpRoleChange(this.value, 'modalSignUp')">
+                  <option value="student" selected>Student</option>
+                  <option value="teacher">Teacher</option>
+                </select>
+              </div>
+              <div class="form-group col-6">
+                <label for="modalSignUpDept">Department *</label>
+                <input type="text" id="modalSignUpDept" class="form-control" placeholder="Computer Science" value="Computer Science" required />
+              </div>
+            </div>
+
+            <!-- Student specific fields -->
+            <div id="modalSignUpStudentFields">
+              <div class="form-row">
+                <div class="form-group col-6">
+                  <label for="modalSignUpStudentId">Roll Number (8 Digits) *</label>
+                  <input type="text" id="modalSignUpStudentId" class="form-control" placeholder="e.g. 20260301" maxlength="8" pattern="\d{8}" title="Roll number must be exactly 8 digits" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)" />
+                </div>
+                <div class="form-group col-6">
+                  <label for="modalSignUpBatch">Class / Batch</label>
+                  <input type="text" id="modalSignUpBatch" class="form-control" placeholder="Batch 2026-A" value="Batch 2026-A" />
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-6">
+                <label for="modalSignUpPassword"><i class="fa-solid fa-lock"></i> Password *</label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="modalSignUpPassword" class="form-control" placeholder="Min. 4 chars..." required minlength="4" />
+                  <button type="button" class="password-toggle-btn" onclick="window.auth.togglePasswordVisibility('modalSignUpPassword', this)">
+                    <i class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="form-group col-6">
+                <label for="modalSignUpPasswordConfirm"><i class="fa-solid fa-shield-check"></i> Confirm *</label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="modalSignUpPasswordConfirm" class="form-control" placeholder="Confirm password..." required minlength="4" />
+                  <button type="button" class="password-toggle-btn" onclick="window.auth.togglePasswordVisibility('modalSignUpPasswordConfirm', this)">
+                    <i class="fa-solid fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="modalSignUpErrorMessage" class="auth-error-alert hidden"></div>
+
+            <button type="submit" class="btn btn-success w-100 btn-lg mt-3">
+              <i class="fa-solid fa-user-plus"></i> Create Account & Sign In
+            </button>
+          </form>
+
+          <div class="auth-switch-link">
+            Already have an account? <a onclick="window.auth.syncModalAuthTab('signin')">Sign In here</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: ADD / EDIT USER (ADMIN) -->
+  <!-- ================================================================= -->
+  <div id="userModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="userModalTitle"><i class="fa-solid fa-user-plus"></i> Add New User</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('userModal')">&times;</button>
+      </div>
+      <form id="userForm" onsubmit="window.admin.handleSaveUser(event)">
+        <input type="hidden" id="userIdInput" />
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label>Full Name *</label>
+              <input type="text" id="userNameInput" class="form-control" placeholder="e.g. Dr. John Doe" required />
+            </div>
+            <div class="form-group col-6">
+              <label>Email Address *</label>
+              <input type="email" id="userEmailInput" class="form-control" placeholder="john@examguru.com" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label>Role *</label>
+              <select id="userRoleSelect" class="form-control" required onchange="window.admin.onRoleChange(this.value)">
+                <option value="student">Student</option>
+                <option value="teacher">Teacher</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </div>
+            <div class="form-group col-6">
+              <label>Department *</label>
+              <input type="text" id="userDeptInput" class="form-control" placeholder="e.g. Computer Science" required />
+            </div>
+          </div>
+
+          <div class="form-row" id="studentFieldsRow">
+            <div class="form-group col-6">
+              <label>Student Roll Number (8 Digits) *</label>
+              <input type="text" id="userStudentIdInput" class="form-control" placeholder="e.g. 20260099" maxlength="8" pattern="\d{8}" title="Roll number must be exactly 8 digits" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8)" />
+            </div>
+            <div class="form-group col-6">
+              <label>Batch / Class</label>
+              <input type="text" id="userBatchInput" class="form-control" placeholder="Batch 2026-A" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Password *</label>
+            <input type="text" id="userPasswordInput" class="form-control" value="secret123" required />
+            <small class="text-muted">Default or new temporary password</small>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeModal('userModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Save User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: ADD / EDIT SUBJECT (ADMIN) -->
+  <!-- ================================================================= -->
+  <div id="subjectModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="subjectModalTitle"><i class="fa-solid fa-book-medical"></i> Add Subject</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('subjectModal')">&times;</button>
+      </div>
+      <form id="subjectForm" onsubmit="window.admin.handleSaveSubject(event)">
+        <input type="hidden" id="subjectIdInput" />
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label>Subject Code *</label>
+              <input type="text" id="subjectCodeInput" class="form-control" placeholder="e.g. CS202" required />
+            </div>
+            <div class="form-group col-8">
+              <label>Subject Name *</label>
+              <input type="text" id="subjectNameInput" class="form-control" placeholder="e.g. Data Structures & Algorithms" required />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label>Department *</label>
+              <input type="text" id="subjectDeptInput" class="form-control" placeholder="e.g. Computer Science" required />
+            </div>
+            <div class="form-group col-6">
+              <label>Theme Color</label>
+              <input type="color" id="subjectColorInput" class="form-control form-control-color" value="#4f46e5" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="subjectDescInput" class="form-control" rows="3" placeholder="Brief outline of syllabus and goals..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeModal('subjectModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: ADD / EDIT QUESTION (TEACHER) -->
+  <!-- ================================================================= -->
+  <div id="questionModal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="questionModalTitle"><i class="fa-solid fa-circle-question"></i> Create Question</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('questionModal')">&times;</button>
+      </div>
+      <form id="questionForm" onsubmit="window.teacher.handleSaveQuestion(event)">
+        <input type="hidden" id="questionIdInput" />
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group col-5">
+              <label>Subject *</label>
+              <select id="qSubjectSelect" class="form-control" required></select>
+            </div>
+            <div class="form-group col-4">
+              <label>Question Type *</label>
+              <select id="qTypeSelect" class="form-control" required onchange="window.teacher.onQuestionTypeChange(this.value)">
+                <option value="single">Single Choice (MCQ)</option>
+                <option value="multiple">Multiple Choice (Checkboxes)</option>
+                <option value="true_false">True / False</option>
+                <option value="short_answer">Short Answer / Fill Blank</option>
+              </select>
+            </div>
+            <div class="form-group col-3">
+              <label>Difficulty *</label>
+              <select id="qDifficultySelect" class="form-control">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Question Statement / Prompt *</label>
+            <textarea id="qTitleInput" class="form-control" rows="3" placeholder="Type question description clearly..." required></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label>Marks Awarded *</label>
+              <input type="number" id="qMarksInput" class="form-control" min="0.5" step="0.5" value="2" required />
+            </div>
+          </div>
+
+          <!-- Dynamic Answers Container -->
+          <div class="q-answers-container" id="qAnswersContainer">
+            <!-- Rendered according to question type -->
+          </div>
+
+          <div class="form-group">
+            <label>Explanation / Solution Notes (Shown in results review)</label>
+            <textarea id="qExplanationInput" class="form-control" rows="2" placeholder="Explain why the answer is correct for student learning..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeModal('questionModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Save to Question Bank</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: CREATE / EDIT EXAM (TEACHER) -->
+  <!-- ================================================================= -->
+  <div id="examModal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="examModalTitle"><i class="fa-solid fa-calendar-plus"></i> Create Examination</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('examModal')">&times;</button>
+      </div>
+      <form id="examForm" onsubmit="window.teacher.handleSaveExam(event)">
+        <input type="hidden" id="examIdInput" />
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group col-8">
+              <label>Exam Title *</label>
+              <input type="text" id="examTitleInput" class="form-control" placeholder="e.g. CS101: Midterm Assessment" required />
+            </div>
+            <div class="form-group col-4">
+              <label>Subject *</label>
+              <select id="examSubjectSelect" class="form-control" required onchange="window.teacher.onExamSubjectChange(this.value)"></select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="examDescInput" class="form-control" rows="2" placeholder="Brief exam outline, scope or syllabus..."></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-4">
+              <label>Duration (Minutes) *</label>
+              <input type="number" id="examDurationInput" class="form-control" min="1" max="180" value="15" required />
+            </div>
+            <div class="form-group col-4">
+              <label>Passing Marks *</label>
+              <input type="number" id="examPassMarksInput" class="form-control" min="1" value="6" required />
+            </div>
+            <div class="form-group col-4">
+              <label>Assign To Students</label>
+              <select id="examAssignSelect" class="form-control">
+                <option value="all">All Enrolled Students</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col-6">
+              <label class="checkbox-label">
+                <input type="checkbox" id="examNegativeMarkingCheck" onchange="document.getElementById('examNegDeductGroup').style.display = this.checked ? 'block' : 'none';" />
+                <span>Enable Negative Marking</span>
+              </label>
+            </div>
+            <div class="form-group col-6" id="examNegDeductGroup" style="display:none;">
+              <label>Penalty deduction per wrong answer</label>
+              <input type="number" id="examNegDeductInput" class="form-control" min="0" max="5" step="0.25" value="0.5" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="examShuffleCheck" checked />
+              <span>Randomize / Shuffle question order for each student</span>
+            </label>
+          </div>
+
+          <!-- Question Selector from Question Bank -->
+          <div class="exam-questions-picker">
+            <div class="picker-header">
+              <h4>Select Questions for Exam (<span id="selectedQuestionsCount">0</span> selected, Total Marks: <span id="selectedTotalMarks">0</span>)</h4>
+              <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.teacher.selectAllQuestionsForExam()">Select All Filtered</button>
+            </div>
+            <div class="picker-list" id="examQuestionsPickerList">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.app.closeModal('examModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Save & Publish Exam</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: DETAILED SCORECARD & QUESTION REVIEW -->
+  <!-- ================================================================= -->
+  <div id="scorecardModal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="scorecardModalTitle"><i class="fa-solid fa-award"></i> Examination Scorecard & Review</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('scorecardModal')">&times;</button>
+      </div>
+      <div class="modal-body" id="scorecardModalBody">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" onclick="window.app.closeModal('scorecardModal')">Close Review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================= -->
+  <!-- MODAL: EXAM PRE-START INSTRUCTIONS (STUDENT) -->
+  <!-- ================================================================= -->
+  <div id="instructionsModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="instructionExamTitle"><i class="fa-solid fa-circle-info"></i> Exam Instructions</h3>
+        <button class="modal-close-btn" onclick="window.app.closeModal('instructionsModal')">&times;</button>
+      </div>
+      <div class="modal-body" id="instructionModalBody">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.app.closeModal('instructionsModal')">Cancel</button>
+        <button type="button" id="btnConfirmStartExam" class="btn btn-success btn-lg">
+          <i class="fa-solid fa-play"></i> Start Exam Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Scripts: Data, Storage, Auth, Dashboards, and Orchestrator -->
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/teacher.js"></script>
+  <script src="js/student.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
