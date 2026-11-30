@@ -280,7 +280,7 @@ class AuthController {
     if (window.app) {
       window.app.closeModal("authModal");
       window.app.closeModal("loginModal");
-      window.app.showToast(`Account created successfully! Welcome to ExamGuru, ${name}!`, "success");
+      window.app.showToast(`Account created successfully! Welcome to Online Examination System, ${name}!`, "success");
     }
   }
 
